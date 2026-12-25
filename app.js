@@ -1208,7 +1208,7 @@
     var busy = false;
 
     var wrap = h('div', { class: 'form' });
-    wrap.appendChild(h('p', { class: 'score-hint' }, '악보 파일(PDF·이미지, 최대 10MB)을 고르면 구글 드라이브 「🎸 알유22 악보 창고」에 저장되고, 멤버 모두가 링크로 바로 열어 볼 수 있어요. 외부 링크를 붙여넣어도 돼요.'));
+    wrap.appendChild(h('p', { class: 'score-hint' }, '악보 파일(PDF·이미지, 최대 10MB)을 고르면 구글 드라이브 「🎸 알유22 (RU22) 악보 창고」에 저장되고, 멤버 모두가 링크로 바로 열어 볼 수 있어요. 외부 링크를 붙여넣어도 돼요.'));
 
     var sessionInput = h('input', { id: 'scoreSessionInput', class: 'input', type: 'text', placeholder: '예) 건반, 코러스, 색소폰, 퍼커션', autocomplete: 'off', maxlength: '40' });
     if (isCustom && !isEdit) {
