@@ -708,13 +708,23 @@
       h('span', { class: 'sync-dot', 'aria-hidden': 'true' }),
       h('span', null, '☁ 실시간 공동 편집 중' + (t ? ' · 마지막 확인 ' + t : '') + (state.saving > 0 ? ' · 저장 중…' : '')));
   }
+  function isAdminMode() {
+    try { return sessionStorage.getItem('ru22_admin') === '1'; } catch (e) { return false; }
+  }
+  function setAdminMode(on) {
+    try {
+      if (on) sessionStorage.setItem('ru22_admin', '1');
+      else sessionStorage.removeItem('ru22_admin');
+    } catch (e) {}
+    renderTopBar();
+  }
   function renderTopBar() {
     topBar.replaceChildren();
     var df = safeHttpsUrl(state.driveFolderUrl) || DRIVE_FOLDER_URL;
     var bar = h('div', { class: 'score-bar top-acts' },
       h('a', { class: 'btn', href: df, target: '_blank', rel: 'noopener', 'data-act': 'drive-folder' }, '📂 드라이브 폴더 ↗'),
       h('button', { type: 'button', class: 'btn', 'data-act': 'refresh', disabled: state.loading, onclick: refreshNow }, state.loading ? '불러오는 중…' : '🔄 새로고침'),
-      h('button', { type: 'button', class: 'btn', 'data-act': 'settings', onclick: function () { openSettings(); } }, '⚙ 연동 설정')
+      isAdminMode() ? h('button', { type: 'button', class: 'btn', 'data-act': 'settings', onclick: function () { openSettings(); } }, '⚙ 연동 설정') : null
     );
     topBar.appendChild(bar);
     topBar.appendChild(syncLineEl());
@@ -1847,10 +1857,43 @@
     } catch (e) {}
   }
 
+  function consumeAdminParam() {
+    try {
+      var params = new URLSearchParams(location.search);
+      if (!params.has('admin')) return;
+      var val = params.get('admin');
+      if (val === '1' || val === 'true') sessionStorage.setItem('ru22_admin', '1');
+      else sessionStorage.removeItem('ru22_admin');
+      params.delete('admin');
+      var q = params.toString();
+      var clean = location.origin + location.pathname + (q ? '?' + q : '') + location.hash;
+      history.replaceState(null, '', clean);
+    } catch (e) {}
+  }
+
   function init() {
     try { state.gasUrl = localStorage.getItem(LS_API_KEY) || ''; } catch (e) { state.gasUrl = ''; }
     consumeApiParam();
+    consumeAdminParam();
     if (!state.gasUrl) state.gasUrl = DEFAULT_GAS_URL;
+
+    // 제목 5번 연속 터치 시 관리자 모드 토글
+    var titleHeading = document.querySelector('h1');
+    if (titleHeading) {
+      var tapCount = 0, tapTimer = 0;
+      titleHeading.addEventListener('click', function () {
+        tapCount++;
+        clearTimeout(tapTimer);
+        if (tapCount >= 5) {
+          tapCount = 0;
+          var next = !isAdminMode();
+          setAdminMode(next);
+          toast(next ? '관리자 모드를 켰어요' : '관리자 모드를 껐어요');
+          return;
+        }
+        tapTimer = setTimeout(function () { tapCount = 0; }, 2000);
+      });
+    }
 
     var tab = 'songs';
     try {
