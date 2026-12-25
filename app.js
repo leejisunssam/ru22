@@ -1277,20 +1277,47 @@
     }
 
     /* 파일 업로드 */
+    function sanitizeFilePart(s) {
+      return String(s || '').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim();
+    }
+    function autoScoreFileName(sess, ext) {
+      var s = sanitizeFilePart(sess) || '세션';
+      var a = sanitizeFilePart(song && song.artist);
+      var t = sanitizeFilePart(song && song.title) || '제목없음';
+      var e = sanitizeFilePart(ext).toLowerCase() || 'pdf';
+      return '(' + s + ')' + (a ? a + '_' : '') + t + '.' + e;
+    }
+    function normCmp(s) { return String(s || '').toLowerCase().replace(/\s+/g, ''); }
+
     var fileInput = h('input', { type: 'file', id: 'scoreFileInput', hidden: true, accept: '.pdf,.jpg,.jpeg,.png,.webp,.gif,.mxl,.xml,.zip,application/pdf,image/*', 'aria-label': '악보 파일 고르기' });
     var fileBtn = h('button', { type: 'button', class: 'file-drop', id: 'scoreFileBtn', onclick: function () { fileInput.click(); } },
       h('span', { class: 'fd-main' }, '📁 악보 파일 고르기'),
       h('small', null, 'PDF · JPG · PNG · WEBP · MXL · XML · ZIP / 최대 10MB'));
     var filePicked = h('div', { class: 'file-picked', id: 'scoreFilePicked', hidden: true });
+    var fileNameInput = h('input', { id: 'scoreFileNameInput', class: 'input', type: 'text', placeholder: '예) ' + autoScoreFileName(fixedSession || '세션', 'pdf'), autocomplete: 'off', maxlength: '140' });
+    var fileNameHint = h('p', { class: 'hint' }, '파일 이름에 곡명을 꼭 써 주세요. 비워 두거나 곡명이 빠지면 자동으로 (세션명)가수명_곡명.확장자 로 바꿔 올려요.');
     var fileMemoInput = h('input', { id: 'scoreFileMemoInput', class: 'input', type: 'text', placeholder: '예) PDF 2쪽, Am키, 원키', autocomplete: 'off', maxlength: '120' });
     var fileSec = h('div', { class: 'form', 'data-sec': 'file' },
       h('div', { class: 'field' },
         h('span', { class: 'label' }, '악보 파일 ', h('span', { class: 'req', 'aria-hidden': 'true' }, '*')),
         fileInput, fileBtn, filePicked),
       h('div', { class: 'field' },
+        h('label', { class: 'label', for: 'scoreFileNameInput' }, '저장할 파일 이름 ', h('span', { class: 'opt' }, '곡명 포함 권장')),
+        fileNameInput, fileNameHint),
+      h('div', { class: 'field' },
         h('label', { class: 'label', for: 'scoreFileMemoInput' }, '메모 ', h('span', { class: 'opt' }, '선택')),
         fileMemoInput)
     );
+    function refreshAutoNameHint() {
+      var curSess = (isCustom && !isEdit) ? (sessionInput.value.trim() || '세션명') : (fixedSession || '세션명');
+      var curExt = pickedFile ? (extOf(pickedFile.name) || 'pdf') : 'pdf';
+      var autoName = autoScoreFileName(curSess, curExt);
+      fileNameInput.placeholder = '예) ' + autoName;
+      fileNameHint.textContent = pickedFile
+        ? ('곡명을 써 주세요. 안 쓰면 자동으로 「' + autoName + '」 로 저장돼요.')
+        : ('파일 이름에 곡명을 꼭 써 주세요. 비워 두면 자동으로 「' + autoName + '」 로 저장돼요.');
+    }
+    if (isCustom && !isEdit) sessionInput.addEventListener('input', refreshAutoNameHint);
 
     /* 외부 링크 */
     var titleInput = h('input', { id: 'scoreTitleInput', class: 'input', type: 'text', placeholder: '예) 반주 악보 PDF, 기타 코드표', autocomplete: 'off', maxlength: '120' });
@@ -1355,6 +1382,14 @@
       fileBtn.replaceChildren(h('span', { class: 'fd-main' }, '✅ 다른 파일 고르기'), h('small', null, 'PDF · JPG · PNG · WEBP · MXL · XML · ZIP / 최대 10MB'));
       filePicked.hidden = false;
       filePicked.replaceChildren(h('span', { class: 'fp-name' }, f.name), h('span', null, '(' + fmtBytes(f.size) + ')'));
+      var fBase = f.name.replace(/\.[^.]+$/, '');
+      var songKey = normCmp(song && song.title);
+      if (songKey && normCmp(fBase).indexOf(songKey) !== -1) {
+        fileNameInput.value = sanitizeFilePart(fBase) + '.' + (extOf(f.name) || 'pdf');
+      } else {
+        fileNameInput.value = '';
+      }
+      refreshAutoNameHint();
     });
     urlInput.addEventListener('input', clearErr);
 
@@ -1383,6 +1418,23 @@
         if (pickedFile.size > MAX_UPLOAD) { showErr('10MB 이하 파일만 올릴 수 있어요. (이 파일: ' + fmtBytes(pickedFile.size) + ')'); return; }
         if (pickedFile.size === 0) { showErr('빈 파일은 올릴 수 없어요.'); return; }
         var f = pickedFile;
+        var rawCustom = sanitizeFilePart(fileNameInput.value);
+        var uploadName;
+        if (rawCustom) {
+          var customBase = rawCustom.replace(/\.[^.]+$/, '').trim();
+          var songKey2 = normCmp(song && song.title);
+          if (!customBase || (songKey2 && normCmp(customBase).indexOf(songKey2) === -1)) {
+            uploadName = autoScoreFileName(session, ext);
+          } else {
+            uploadName = customBase + '.' + ext;
+          }
+        } else {
+          var origBase = sanitizeFilePart(f.name.replace(/\.[^.]+$/, ''));
+          var songKey3 = normCmp(song && song.title);
+          uploadName = (songKey3 && normCmp(origBase).indexOf(songKey3) !== -1)
+            ? (origBase + '.' + ext)
+            : autoScoreFileName(session, ext);
+        }
         var prevScoreIds = {};
         (state.scores || []).forEach(function (it) { if (it && it.id) prevScoreIds[String(it.id)] = true; });
         setBusy(true);
@@ -1391,8 +1443,8 @@
             action: 'uploadScoreFile',
             songId: song.id,
             session: session,
-            title: f.name,
-            fileName: f.name,
+            title: uploadName,
+            fileName: uploadName,
             mimeType: f.type || '',
             dataBase64: b64,
             memo: fileMemoInput.value.trim()
@@ -1407,7 +1459,7 @@
             }
           });
           closeSheet();
-          toast('악보를 드라이브에 저장했어요 (30분 내 이 기기에서 삭제 가능)');
+          toast('「' + uploadName + '」 저장했어요 (30분 내 삭제 가능)');
         }).catch(function (err) {
           setBusy(false);
           if (err && err.message === 'no-api') return;
