@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>알유22 연습계획</title>
+<meta name="description" content="알유22(RU22) 공연 연습곡과 모일 일정을 함께 정하고, 구글 드라이브 악보를 바로 올려 함께 여는 공동 편집 페이지">
+<meta name="theme-color" content="#F6F4EF">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231B1C20'/%3E%3Ctext x='32' y='46' font-size='36' text-anchor='middle'%3E%F0%9F%8E%B8%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css?v=1.0">
+</head>
+<body>
+<div class="app">
+  <header class="head">
+    <h1>알유22 연습계획</h1>
+    <p class="sub">함께 정하는 공연곡과 연습일</p>
+    <div class="chips" id="chips" aria-label="현황 요약"></div>
+  </header>
+
+  <div class="top-bar-wrap" id="topBar"></div>
+
+  <nav class="tabs" role="tablist" aria-label="화면 전환">
+    <button type="button" class="tab" id="tabSongs" role="tab" aria-selected="true" aria-controls="panelSongs">🎵 연습곡</button>
+    <button type="button" class="tab" id="tabSched" role="tab" aria-selected="false" aria-controls="panelSched">📅 모일 일정</button>
+  </nav>
+  <main>
+    <section id="panelSongs" role="tabpanel" aria-labelledby="tabSongs"></section>
+    <section id="panelSched" role="tabpanel" aria-labelledby="tabSched" hidden></section>
+  </main>
+</div>
+
+<div class="overlay sheet-ov" id="sheetOverlay" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <div class="sheet-head">
+      <h2 id="sheetTitle">곡 제안하기</h2>
+      <button type="button" class="icon-btn" id="sheetClose" aria-label="닫기">✕</button>
+    </div>
+    <div class="sheet-body" id="sheetBody"></div>
+  </div>
+</div>
+
+<div class="overlay center-ov cal-ov" id="calOverlay" hidden></div>
+
+<div class="overlay center-ov confirm-ov" id="confirmOverlay" hidden>
+  <div class="confirm" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmMsg">
+    <h2 id="confirmTitle">삭제할까요?</h2>
+    <p id="confirmMsg"></p>
+    <div class="confirm-acts">
+      <button type="button" class="btn" id="confirmCancel">취소</button>
+      <button type="button" class="btn danger" id="confirmOk">삭제</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="app.js?v=1.0"></script>
+</body>
+</html>
