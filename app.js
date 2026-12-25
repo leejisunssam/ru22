@@ -10,6 +10,44 @@
   var DRIVE_FOLDER_URL = 'https://drive.google.com/drive/folders/1LlWc53bjFyjmKcvAzJmt7CdFrw10q1Av';
   var DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbwuuk4Tb59zHr2yVoWxP2vf4GuuAl_tmaNB-jCsoH9v5s6rE0NGq0yJSlichl7R8v6W/exec';
   var LS_API_KEY = 'ru22_gas_url';
+  var LS_MY_UPLOADS_KEY = 'ru22_my_uploads';
+  var DRIVE_DELETE_WINDOW_MS = 30 * 60 * 1000;
+
+  function loadMyUploads() {
+    var map = {}, now = Date.now(), dirty = false;
+    try {
+      var raw = JSON.parse(localStorage.getItem(LS_MY_UPLOADS_KEY) || '{}');
+      if (raw && typeof raw === 'object') {
+        Object.keys(raw).forEach(function (id) {
+          var ts = Number(raw[id]);
+          if (ts > 0 && now - ts < DRIVE_DELETE_WINDOW_MS) map[id] = ts;
+          else dirty = true;
+        });
+      }
+    } catch (e) {}
+    if (dirty) { try { localStorage.setItem(LS_MY_UPLOADS_KEY, JSON.stringify(map)); } catch (e) {} }
+    return map;
+  }
+  function markMyUpload(scoreId) {
+    if (!scoreId) return;
+    var map = loadMyUploads();
+    map[String(scoreId)] = Date.now();
+    try { localStorage.setItem(LS_MY_UPLOADS_KEY, JSON.stringify(map)); } catch (e) {}
+  }
+  function unmarkMyUpload(scoreId) {
+    if (!scoreId) return;
+    var map = loadMyUploads();
+    if (map[String(scoreId)] != null) {
+      delete map[String(scoreId)];
+      try { localStorage.setItem(LS_MY_UPLOADS_KEY, JSON.stringify(map)); } catch (e) {}
+    }
+  }
+  function myUploadRemainMin(scoreId) {
+    var ts = loadMyUploads()[String(scoreId)];
+    if (!ts) return 0;
+    var left = DRIVE_DELETE_WINDOW_MS - (Date.now() - ts);
+    return left > 0 ? Math.max(1, Math.ceil(left / 60000)) : 0;
+  }
   var YT_HOSTS = ['youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com', 'youtu.be'];
   var NAVER_HOSTS = ['naver.me', 'map.naver.com', 'm.map.naver.com'];
   var KAKAO_HOSTS = ['kko.to', 'place.map.kakao.com', 'map.kakao.com'];
@@ -1148,10 +1186,17 @@
       box.appendChild(h('a', {
         class: 'btn link-btn', href: sc.url, target: '_blank', rel: 'noopener', 'data-act': 'score-open'
       }, kind === 'drive' ? (sc.driveFileId ? '드라이브에서 열기 ↗' : '드라이브 링크 열기 ↗') : '악보 열기 ↗'));
-      box.appendChild(h('div', { class: 'score-item-acts' },
-        kind === 'link' ? h('button', { type: 'button', class: 'btn', onclick: function () { openScoreAdd(song, session, sc); } }, '수정') : null,
-        h('button', { type: 'button', class: 'btn danger-ghost', onclick: function () { askDeleteScore(song, sc); } }, '삭제')
-      ));
+      var remainMin = kind === 'drive' ? myUploadRemainMin(sc.id) : 0;
+      if (kind === 'link') {
+        box.appendChild(h('div', { class: 'score-item-acts' },
+          h('button', { type: 'button', class: 'btn', onclick: function () { openScoreAdd(song, session, sc); } }, '수정'),
+          h('button', { type: 'button', class: 'btn danger-ghost', onclick: function () { askDeleteScore(song, sc); } }, '삭제')
+        ));
+      } else if (remainMin > 0) {
+        box.appendChild(h('div', { class: 'score-item-acts' },
+          h('button', { type: 'button', class: 'btn danger-ghost', onclick: function () { askDeleteScore(song, sc); } }, '내가 올린 파일 삭제 (' + remainMin + '분 남음)')
+        ));
+      }
       wrap.appendChild(box);
     });
 
@@ -1164,12 +1209,17 @@
   }
   function askDeleteScore(song, sc) {
     if (!requireApi()) return;
+    if (sc && sc.driveFileId && myUploadRemainMin(sc.id) <= 0) {
+      toast('드라이브 악보는 올린 직후 30분 동안만 올린 기기에서 삭제할 수 있어요.');
+      return;
+    }
     openConfirm({
       title: '악보를 삭제할까요?',
       message: '「' + (song.title || '제목 없음') + '」 ' + sc.session + ' 악보' + (sc.driveFileId ? '를 지워요. 드라이브에 올린 파일도 휴지통으로 옮겨져요.' : ' 링크를 지워요.') + ' 되돌릴 수 없어요.',
       okLabel: '삭제',
       onOk: function () {
         mutate({ action: 'deleteScore', id: sc.id, trashFile: true }).then(function () {
+          unmarkMyUpload(sc.id);
           closeSheet();
           toast('악보를 삭제했어요');
         }).catch(function () {});
@@ -1333,6 +1383,8 @@
         if (pickedFile.size > MAX_UPLOAD) { showErr('10MB 이하 파일만 올릴 수 있어요. (이 파일: ' + fmtBytes(pickedFile.size) + ')'); return; }
         if (pickedFile.size === 0) { showErr('빈 파일은 올릴 수 없어요.'); return; }
         var f = pickedFile;
+        var prevScoreIds = {};
+        (state.scores || []).forEach(function (it) { if (it && it.id) prevScoreIds[String(it.id)] = true; });
         setBusy(true);
         readFileBase64(f).then(function (b64) {
           return mutate({
@@ -1345,10 +1397,17 @@
             dataBase64: b64,
             memo: fileMemoInput.value.trim()
           });
-        }).then(function () {
+        }).then(function (d) {
           busy = false;
+          if (d && d.score && d.score.id) markMyUpload(d.score.id);
+          else if (d && d.id) markMyUpload(d.id);
+          (state.scores || []).forEach(function (it) {
+            if (it && it.id && !prevScoreIds[String(it.id)] && it.songId === song.id && it.session === session) {
+              markMyUpload(it.id);
+            }
+          });
           closeSheet();
-          toast('악보를 드라이브에 저장했어요');
+          toast('악보를 드라이브에 저장했어요 (30분 내 이 기기에서 삭제 가능)');
         }).catch(function (err) {
           setBusy(false);
           if (err && err.message === 'no-api') return;
