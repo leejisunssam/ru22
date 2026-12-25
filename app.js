@@ -8,6 +8,7 @@
 
   /* ───────────── 상수 ───────────── */
   var DRIVE_FOLDER_URL = 'https://drive.google.com/drive/folders/1LlWc53bjFyjmKcvAzJmt7CdFrw10q1Av';
+  var DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbwuuk4Tb59zHr2yVoWxP2vf4GuuAl_tmaNB-jCsoH9v5s6rE0NGq0yJSlichl7R8v6W/exec';
   var LS_API_KEY = 'ru22_gas_url';
   var YT_HOSTS = ['youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com', 'youtu.be'];
   var NAVER_HOSTS = ['naver.me', 'map.naver.com', 'm.map.naver.com'];
@@ -1722,6 +1723,7 @@
   function init() {
     try { state.gasUrl = localStorage.getItem(LS_API_KEY) || ''; } catch (e) { state.gasUrl = ''; }
     consumeApiParam();
+    if (!state.gasUrl) state.gasUrl = DEFAULT_GAS_URL;
 
     var tab = 'songs';
     try {
