@@ -721,12 +721,8 @@
     }
     if (!best) return '';
     var d = new Date(best);
-    var now = new Date();
     var hh = String(d.getHours()).padStart(2, '0');
     var mm = String(d.getMinutes()).padStart(2, '0');
-    if (d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate()) {
-      return hh + ':' + mm;
-    }
     return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + hh + ':' + mm;
   }
   function isAdminMode() {
