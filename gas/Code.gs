@@ -226,7 +226,7 @@ function sheetByName_(name) { return getSs_().getSheetByName(name); }
 function readTable_(name) {
   var sh = sheetByName_(name);
   if (!sh) return [];
-  var values = sh.getValues();
+  var values = sh.getDataRange().getValues();
   if (!values || values.length < 2) return [];
   var headers = [];
   for (var c = 0; c < values[0].length; c++) headers.push(String(values[0][c] == null ? '' : values[0][c]).trim());
