@@ -703,10 +703,31 @@
         h('span', { class: 'sync-dot', 'aria-hidden': 'true' }),
         h('span', null, '⚠ ' + (state.errMsg || '서버에 연결하지 못했어요.') + ' — 🔄 새로고침으로 다시 시도해 주세요.'));
     }
-    var t = state.lastSync ? fmtClock(state.lastSync) : '';
+    var mod = lastModifiedLabel();
     return h('p', { class: 'sync-line ok', id: 'syncLine', 'data-state': 'ok' },
       h('span', { class: 'sync-dot', 'aria-hidden': 'true' }),
-      h('span', null, '☁ 실시간 공동 편집 중' + (t ? ' · 마지막 확인 ' + t : '') + (state.saving > 0 ? ' · 저장 중…' : '')));
+      h('span', null, '☁ 실시간 공동 편집 중' + (mod ? ' · 마지막 수정 ' + mod : '') + (state.saving > 0 ? ' · 저장 중…' : '')));
+  }
+  function lastModifiedLabel() {
+    var best = 0;
+    var lists = [state.songs, state.schedules, state.scores];
+    for (var i = 0; i < lists.length; i++) {
+      var arr = lists[i] || [];
+      for (var j = 0; j < arr.length; j++) {
+        var raw = arr[j] && arr[j].updatedAt;
+        var ms = typeof raw === 'number' ? raw : Date.parse(raw);
+        if (ms > best && isFinite(ms)) best = ms;
+      }
+    }
+    if (!best) return '';
+    var d = new Date(best);
+    var now = new Date();
+    var hh = String(d.getHours()).padStart(2, '0');
+    var mm = String(d.getMinutes()).padStart(2, '0');
+    if (d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate()) {
+      return hh + ':' + mm;
+    }
+    return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + hh + ':' + mm;
   }
   function isAdminMode() {
     try { return sessionStorage.getItem('ru22_admin') === '1'; } catch (e) { return false; }
