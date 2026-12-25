@@ -10,6 +10,7 @@
   var DRIVE_FOLDER_URL = 'https://drive.google.com/drive/folders/1LlWc53bjFyjmKcvAzJmt7CdFrw10q1Av';
   var DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbwuuk4Tb59zHr2yVoWxP2vf4GuuAl_tmaNB-jCsoH9v5s6rE0NGq0yJSlichl7R8v6W/exec';
   var LS_API_KEY = 'ru22_gas_url';
+  var LS_MY_NAME_KEY = 'ru22_my_name';
   var LS_MY_UPLOADS_KEY = 'ru22_my_uploads';
   var DRIVE_DELETE_WINDOW_MS = 30 * 60 * 1000;
 
@@ -305,6 +306,7 @@
       order: isFinite(order) ? order : 0,
       memo: typeof o.memo === 'string' ? o.memo : '',
       tags: tags,
+      proposer: typeof o.proposer === 'string' ? o.proposer : '',
       updatedAt: tsMs(o.updatedAt)
     };
   }
@@ -764,7 +766,8 @@
   function songPayload(song, patch) {
     var out = {
       id: song.id, title: song.title, artist: song.artist, youtubeUrl: song.youtubeUrl,
-      status: song.status, order: song.order, memo: song.memo, tags: song.tags.slice()
+      status: song.status, order: song.order, memo: song.memo, tags: song.tags.slice(),
+      proposer: song.proposer || ''
     };
     if (patch) for (var k in patch) if (Object.prototype.hasOwnProperty.call(patch, k)) out[k] = patch[k];
     return out;
@@ -912,7 +915,11 @@
     }
     card.appendChild(top);
 
-    if (song.artist) card.appendChild(h('p', { class: 'artist' }, song.artist));
+    if (song.artist || song.proposer) {
+      var metaText = song.artist || '';
+      if (song.proposer) metaText = (metaText ? metaText + ' · ' : '') + '제안: ' + song.proposer;
+      card.appendChild(h('p', { class: 'artist' }, metaText));
+    }
 
     if (song.status !== 'archived') card.appendChild(scoresBlockEl(song));
 
@@ -1043,6 +1050,10 @@
     titleInput.value = existing ? existing.title : '';
     var artistInput = h('input', { id: 'songArtistInput', class: 'input', type: 'text', placeholder: '예) 싸이', autocomplete: 'off', maxlength: '80' });
     artistInput.value = existing ? existing.artist : '';
+    var savedMyName = '';
+    try { savedMyName = localStorage.getItem(LS_MY_NAME_KEY) || ''; } catch (e) {}
+    var proposerInput = h('input', { id: 'songProposerInput', class: 'input', type: 'text', placeholder: '예) 지선 (한 번 적으면 자동 기억)', autocomplete: 'name', maxlength: '40' });
+    proposerInput.value = existing ? (existing.proposer || '') : savedMyName;
     var ytInput = h('input', { id: 'songYtInput', class: 'input', type: 'text', inputmode: 'url', placeholder: 'https://youtu.be/...', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' });
     ytInput.value = existing ? existing.youtubeUrl : '';
     var ytHint = h('p', { class: 'hint', id: 'songYtHint', 'aria-live': 'polite' });
@@ -1075,6 +1086,9 @@
     form.appendChild(h('div', { class: 'field' },
       h('label', { class: 'label', for: 'songArtistInput' }, '아티스트 ', h('span', { class: 'opt' }, '선택')),
       artistInput));
+    form.appendChild(h('div', { class: 'field' },
+      h('label', { class: 'label', for: 'songProposerInput' }, '제안자 ', h('span', { class: 'opt' }, '선택')),
+      proposerInput));
     form.appendChild(h('div', { class: 'field' },
       h('label', { class: 'label', for: 'songYtInput' }, '유튜브 링크 ', h('span', { class: 'opt' }, '선택')),
       ytInput, ytHint));
@@ -1143,10 +1157,12 @@
       var memo = memoInput.value.trim();
       var artist = artistInput.value.trim();
       var song;
+      var proposer = proposerInput.value.trim();
+      if (!isEdit && proposer) { try { localStorage.setItem(LS_MY_NAME_KEY, proposer); } catch (e) {} }
       if (isEdit) {
-        song = { id: existing.id, title: title, artist: artist, youtubeUrl: yt, status: existing.status, order: existing.order, memo: memo, tags: tags };
+        song = { id: existing.id, title: title, artist: artist, youtubeUrl: yt, status: existing.status, order: existing.order, memo: memo, tags: tags, proposer: proposer };
       } else {
-        song = { id: newId('s'), title: title, artist: artist, youtubeUrl: yt, status: pickedStatus, order: nextOrder(pickedStatus), memo: memo, tags: tags };
+        song = { id: newId('s'), title: title, artist: artist, youtubeUrl: yt, status: pickedStatus, order: nextOrder(pickedStatus), memo: memo, tags: tags, proposer: proposer };
       }
       submitBtn.disabled = true;
       mutate({ action: 'upsertSong', song: song }).then(function () {

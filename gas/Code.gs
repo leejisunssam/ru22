@@ -28,7 +28,7 @@ var FORMAT_FLAG = 'RU22_TEXT_FORMAT_V1';
 var SHEET_DEFS = [
   {
     name: 'songs',
-    headers: ['id', 'title', 'artist', 'youtubeUrl', 'status', 'order', 'memo', 'tags', 'updatedAt']
+    headers: ['id', 'title', 'artist', 'youtubeUrl', 'status', 'order', 'memo', 'tags', 'proposer', 'updatedAt']
   },
   {
     name: 'schedules',
@@ -413,6 +413,7 @@ function readSongs_() {
       order: num_(r.order, 0),
       memo: str_(r.memo).slice(0, 4000),
       tags: parseTags_(r.tags),
+      proposer: str_(r.proposer).slice(0, 40),
       updatedAt: iso_(r.updatedAt)
     });
   }
@@ -475,6 +476,7 @@ function songToRow_(song) {
     order: song.order,
     memo: song.memo,
     tags: (song.tags || []).join(','),
+    proposer: str_(song.proposer).slice(0, 40),
     updatedAt: song.updatedAt
   };
 }
@@ -501,6 +503,7 @@ function actUpsertSong_(s) {
   var title = str_(s.title).replace(/\s+/g, ' ').trim().slice(0, 120);
   if (!title) return err_('invalid_title', '곡명을 입력해 주세요.');
   var artist = str_(s.artist).replace(/\s+/g, ' ').trim().slice(0, 80);
+  var proposer = str_(s.proposer).replace(/\s+/g, ' ').trim().slice(0, 40);
   var ytRaw = str_(s.youtubeUrl);
   var youtubeUrl = '';
   if (ytRaw) {
@@ -531,7 +534,9 @@ function actUpsertSong_(s) {
 
   var row = songToRow_({
     id: id, title: title, artist: artist, youtubeUrl: youtubeUrl, status: status,
-    order: order, memo: memo, tags: tags, updatedAt: nowIso_()
+    order: order, memo: memo, tags: tags,
+    proposer: (proposer || (prev ? str_(prev.proposer).slice(0, 40) : '')),
+    updatedAt: nowIso_()
   });
   var sh = sheetByName_('songs');
   var isNew = !(rowIndex > 0);
@@ -562,6 +567,7 @@ function notifyNewSong_(row) {
       '· 곡명: ' + title
     ];
     if (artist) lines.push('· 가수: ' + artist);
+    if (str_(row.proposer)) lines.push('· 제안자: ' + str_(row.proposer));
     lines.push('· 상태: ' + statusLabel);
     if (str_(row.memo)) lines.push('· 메모: ' + str_(row.memo));
     if (str_(row.youtubeUrl)) lines.push('· 유튜브: ' + str_(row.youtubeUrl));
@@ -620,6 +626,7 @@ function actReorderSongs_(data) {
       order: i,
       memo: str_(r.memo).slice(0, 4000),
       tags: parseTags_(r.tags),
+      proposer: str_(r.proposer).slice(0, 40),
       updatedAt: stamp
     });
     writeRowObj_(sh, r.__row, row);
