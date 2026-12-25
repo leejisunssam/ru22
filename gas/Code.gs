@@ -12,6 +12,8 @@
 
 var SHEET_ID = '1ihphJ6OkXJc9JCoMX5j2yJWjyN_jUcUKkUxiJ_KV5as';   // 「알유22 2027 연습계획 DB」(비공개 유지 — 이 스크립트만 접근)
 var DRIVE_FOLDER_ID = '1LlWc53bjFyjmKcvAzJmt7CdFrw10q1Av';      // 「🎸 알유22 (RU22) 악보 창고」
+var NOTIFY_EMAIL = 'funfunmatht@gmail.com';                       // 새 연습곡 제안 시 즉시 이메일 알림 수신 주소
+var SITE_URL = 'https://leejisunssam.github.io/ru22/';
 var TIME_ZONE = 'Asia/Seoul';
 var APP_NAME = '알유22 연습계획';
 var APP_VERSION = '1.0';
@@ -532,11 +534,43 @@ function actUpsertSong_(s) {
     order: order, memo: memo, tags: tags, updatedAt: nowIso_()
   });
   var sh = sheetByName_('songs');
+  var isNew = !(rowIndex > 0);
   if (rowIndex > 0) writeRowObj_(sh, rowIndex, row); else appendObj_(sh, row);
+  if (isNew) notifyNewSong_(row);
 
   var out = statePayload_();
   out.songId = id;
   return out;
+}
+
+function notifyNewSong_(row) {
+  if (!NOTIFY_EMAIL || !row) return;
+  try {
+    var statusLabelMap = {
+      confirmed: '공연곡 확정',
+      practicing: '연습해보기',
+      proposed: '제안',
+      archived: '취소한 곡'
+    };
+    var title = str_(row.title) || '제목 없음';
+    var artist = str_(row.artist);
+    var statusLabel = statusLabelMap[str_(row.status)] || str_(row.status) || '제안';
+    var subject = '[알유22] 새 연습곡 ' + statusLabel + ': ' + title + (artist ? ' (' + artist + ')' : '');
+    var lines = [
+      '알유22 연습계획에 새 곡이 올라왔어요!',
+      '',
+      '· 곡명: ' + title
+    ];
+    if (artist) lines.push('· 가수: ' + artist);
+    lines.push('· 상태: ' + statusLabel);
+    if (str_(row.memo)) lines.push('· 메모: ' + str_(row.memo));
+    if (str_(row.youtubeUrl)) lines.push('· 유튜브: ' + str_(row.youtubeUrl));
+    lines.push('');
+    lines.push('사이트 열기: ' + SITE_URL);
+    MailApp.sendEmail(NOTIFY_EMAIL, subject, lines.join('\n'));
+  } catch (err) {
+    // 메일 발송 실패가 곡 저장을 막지 않도록 무시
+  }
 }
 
 function actDeleteSong_(data) {
